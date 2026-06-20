@@ -1,0 +1,96 @@
+Hệ thống Phím Rainbow Kép (Lái Xe & Đi Bộ)
+    - Tự động chuyển đổi giữa phím Lái Xe và phím Đi Bộ.
+    - Không bị mất Joystick mặc định (nếu muốn ẩn thì có thể tùy chỉnh thêm).
+]]
+
+local Players = game:GetService("Players")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- === CẤU HÌNH ===
+local Config = {
+    ButtonSize = UDim2.new(0, 110, 0, 70),
+    RainbowSpeed = 3,
+    TransparencyInactive = 0.6,
+}
+
+local screenGui = Instance.new("ScreenGui", playerGui)
+screenGui.Name = "RainbowControlGui"
+screenGui.DisplayOrder = 999999
+
+-- === HÀM TẠO PHÍM RAINBOW ===
+local function createRainbowButton(text, position, key)
+    local btnFrame = Instance.new("Frame", screenGui)
+    btnFrame.Size = Config.ButtonSize
+    btnFrame.Position = position
+    btnFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+    btnFrame.BackgroundTransparency = Config.TransparencyInactive
+    btnFrame.Visible = false
+
+    Instance.new("UICorner", btnFrame).CornerRadius = UDim.new(0, 10)
+    local uistroke = Instance.new("UIStroke", btnFrame)
+    uistroke.Thickness = 3
+    local uigradient = Instance.new("UIGradient", uistroke)
+
+    local label = Instance.new("TextLabel", btnFrame)
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.new(1, 1, 1)
+    label.Font = Enum.Font.GothamBold
+
+    local btn = Instance.new("TextButton", btnFrame)
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+
+    -- Rainbow Effect
+    local hue = 0
+    RunService.RenderStepped:Connect(function(dt)
+        if btnFrame.Visible then
+            hue = (hue + dt * Config.RainbowSpeed) % 1
+            uigradient.Color = ColorSequence.new(Color3.fromHSV(hue, 0.8, 1))
+        end
+    end)
+
+    btn.MouseButton1Down:Connect(function() VirtualInputManager:SendKeyEvent(true, key, false, game) end)
+    btn.MouseButton1Up:Connect(function() VirtualInputManager:SendKeyEvent(false, key, false, game) end)
+
+    return btnFrame
+end
+
+-- === TẠO BỘ PHÍM LÁI XE (Bên Trái: Trái/Phải | Bên Phải: Tiến/Lùi/Nhảy) ===
+local driveButtons = {
+    createRainbowButton("Trái", UDim2.new(0, 20, 0.6, 0), Enum.KeyCode.A),
+    createRainbowButton("Phải", UDim2.new(0, 140, 0.6, 0), Enum.KeyCode.D),
+    createRainbowButton("Chạy", UDim2.new(1, -130, 0.45, 0), Enum.KeyCode.W),
+    createRainbowButton("Xuống", UDim2.new(1, -130, 0.6, 0), Enum.KeyCode.Space),
+    createRainbowButton("Lùi", UDim2.new(1, -130, 0.75, 0), Enum.KeyCode.S)
+}
+
+-- === TẠO BỘ PHÍM ĐI BỘ (Giống hệt lái xe nhưng hiện khi xuống) ===
+local walkButtons = {
+    createRainbowButton("Trái", UDim2.new(0, 20, 0.6, 0), Enum.KeyCode.A),
+    createRainbowButton("Phải", UDim2.new(0, 140, 0.6, 0), Enum.KeyCode.D),
+    createRainbowButton("Đi", UDim2.new(1, -130, 0.45, 0), Enum.KeyCode.W),
+    createRainbowButton("Nhảy", UDim2.new(1, -130, 0.6, 0), Enum.KeyCode.Space),
+    createRainbowButton("Lùi", UDim2.new(1, -130, 0.75, 0), Enum.KeyCode.S)
+}
+
+-- === LOGIC CHUYỂN ĐỔI ===
+local function updateVisibility(isSeated)
+    for _, btn in pairs(driveButtons) do btn.Visible = isSeated end
+    for _, btn in pairs(walkButtons) do btn.Visible = not isSeated end
+end
+
+local function onCharacterAdded(char)
+    local humanoid = char:WaitForChild("Humanoid")
+    humanoid.Seated:Connect(updateVisibility)
+    updateVisibility(humanoid.Sit) -- Check trạng thái đầu tiên
+end
+
+if player.Character then onCharacterAdded(player.Character) end
+player.CharacterAdded:Connect(onCharacterAdded)
